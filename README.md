@@ -1,17 +1,22 @@
-<!-- vim:set expandtab shiftwidth=4 filetype=markdown foldlevel=3: -->
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+---
+ctime: 2026-09-02
+mtime: 2026-10-05
+spdx: GPL-3.0-only
+title: sync-header-metadata
+description: >-
+  [GitHub Action] Checks and rewrites the repository and path lines of tracked
+  files' header banners.
+tags:
+  - github-action
+  - headers
+  - cli
+---
 
 <!--
    -
    - ~chewygumxx/sync-header-metadata.git
    - ::: :/README.md
    -
-   -->
-
-<!--
-   - Checks/rewrites the "~owner/repo.git" and
-   - "::: :/<path>" lines in tracked files' header banners against each
-   - file's actual repository and path.
    -->
 
 # sync-header-metadata
@@ -297,3 +302,5 @@ See [`release.yaml`](.github/workflows/release.yaml) and
 ## License
 
 [GNU General Public License v3.0 only](LICENSE)
+
+<!-- vim:set expandtab shiftwidth=4 filetype=markdown foldlevel=3: -->
