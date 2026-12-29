@@ -1,5 +1,16 @@
-<!-- vim:set expandtab shiftwidth=4 filetype=markdown foldlevel=3: -->
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
+---
+ctime: 2026-09-02
+mtime: 2026-10-05
+spdx: GPL-3.0-only
+title: sync-header-metadata
+description: >-
+  [GitHub Action] Checks and rewrites the repository and path lines of tracked
+  files' header banners.
+tags:
+  - github-action
+  - headers
+  - cli
+---
 
 <!--
    -
@@ -8,15 +19,9 @@
    -
    -->
 
-<!--
-   - [GitHub Action] Checks/rewrites the "~owner/repo.git" and
-   - "::: :/<path>" lines in tracked files' header banners against each
-   - file's actual repository and path.
-   -->
-
 # sync-header-metadata
 
-A GitHub Action that keeps a file-header convention honest.
+A GitHub Action (and local CLI) that keeps a file-header convention honest.
 
 Checks/rewrites the `~owner/repo.git` and `::: :/<path>` lines in tracked files'
 header banners against each file's actual repository and path.
@@ -50,6 +55,17 @@ matches the multi-line comment-block style shown above (marker on its own
 line, closer on a separate line), but not a single-line closed comment like
 `<!-- ~owner/repo.git -->` or `/* ~owner/repo.git */`.
 
+Markers are only looked for in a file's header: its first 32 lines (within
+its first 64 KiB). A file's body is never searched, decoded, or rewritten,
+so a URL like `https://git.sr.ht/~owner/repo.git` further down is left alone.
+Within the header, a `~` that follows a URL or path character (`/`, `:`,
+`@`, et cetera) is not taken as the repo marker either.
+
+A path line containing whitespace (e.g. `::: :/docs/My Notes.md`) is
+recognised when it matches the file's actual path exactly. If such a file
+is moved, its stale path line is reported as not found rather than
+rewritten, since its end can't be told apart from a trailing comment closer.
+
 ## Usage
 
 To verify without rewrite, failing on drift.
@@ -80,17 +96,73 @@ To rewrite and update files instead of failing on desync:
       commit_message: "chore: Sync header metadata"
 ```
 
-For complete, worked examples. See:
-- [`.github/workflows/verify-header-metadata.yaml`](.github/workflows/verify-header-metadata.yaml)
-- [`.github/workflows/update-header-metadata.yaml`](.github/workflows/update-header-metadata.yaml)
+For a complete, worked example, see the reusable
+[`sync-header-metadata.yaml`](https://github.com/chewygumxx/.github/blob/v1/.github/workflows/sync-header-metadata.yaml)
+workflow in `chewygumxx/.github`, which this repository's CI calls.
 
 ### Inputs
 
 | Input        | Required | Default   | Description                                                       |
-|--------------|----------|-----------|-------------------------------------------------------------------|
+| ------------ | -------- | --------- | ----------------------------------------------------------------- |
 | `mode`       | No       | `verify`  | `verify` exits non-zero on drift; `update` rewrites in place.     |
 | `verbose`    | No       | `false`   | Enable INFO-level logging.                                        |
 | `annotation` | No       | `false`   | Emit `::notice::`/`::warning::`/`::error::` workflow annotations. |
+
+### Local usage
+
+The same checks run from any local checkout via the
+[`sync-header-metadata`](https://www.npmjs.com/package/sync-header-metadata)
+npm package. Requires Bun or Node.js 24+, and `git` on `PATH`.
+
+```sh
+bunx sync-header-metadata            # verify
+bunx sync-header-metadata --update   # rewrite in place
+```
+
+Pin a major (`sync-header-metadata@2`) or an exact version
+(`sync-header-metadata@2.3.0`) for reproducibility; npm versions match the
+action's `vX.Y.Z` release tags.
+
+| Option                       | Default   | Description                                                   |
+| ---------------------------- | --------- | ------------------------------------------------------------- |
+| `-m`, `--mode <mode>`        | `verify`  | `verify` exits non-zero on drift; `update` rewrites in place. |
+| `-u`, `--update`             | Off       | Shorthand for `--mode update`.                                |
+| `-r`, `--repo <owner/repo>`  | See below | Repository the `~owner/repo.git` line is checked against.     |
+| `-v`, `--verbose`            | Off       | Enable INFO-level logging.                                    |
+| `-h`, `--help`               |           | Show usage.                                                   |
+
+Without `--repo`, the repository is taken from `$GITHUB_REPOSITORY` if set,
+otherwise from the `origin` remote's URL. Workflow annotations are never
+emitted locally.
+
+Only files in git's index are checked (`git ls-files`), exactly as in CI. A
+new file isn't checked until it's been `git add`ed; untracked files are
+skipped without warning.
+
+Only regular files on disk are read. Symlinks, submodules, skip-worktree
+(e.g. sparse checkout) paths, and binary files are skipped. A tracked file
+that has been deleted, or replaced by a symlink, is reported and skipped,
+and a header that isn't valid UTF-8 is reported rather than rewritten.
+
+To catch drift before it reaches CI, e.g. as a husky `pre-commit` hook:
+
+```sh
+bunx sync-header-metadata@2
+```
+
+The paths come from the index, but their content is read from the working
+tree, so a partially staged file is checked as it is on disk, not as it
+will be committed. Stage a file's header changes whole (or stash unstaged
+changes with `git stash --keep-index` first) for the hook to be exact.
+
+### Exit codes
+
+| Code  | Meaning                                                                    |
+| ----- | -------------------------------------------------------------------------- |
+| `0`   | `verify` passed, or `update` completed.                                    |
+| `1`   | `verify` found drift, or a fatal error (e.g. invalid mode, no repository). |
+| `2`   | Invalid command-line arguments, e.g. `--update` with `--mode verify`.      |
+| `127` | `git` not found on `PATH`.                                                 |
 
 ### Ignoring files
 
@@ -118,20 +190,22 @@ carry a header comment, or are generated/lockfiles that shouldn't be
 hand-edited:
 
 ```gitattributes
-/LICENSE*        -sync-header-metadata
-.keep            -sync-header-metadata
-*.json           -sync-header-metadata
-*.lock           -sync-header-metadata
-pnpm-lock.yaml   -sync-header-metadata
-go.sum           -sync-header-metadata
-*.min.js         -sync-header-metadata
-*.min.css        -sync-header-metadata
+LICENSE*                           -sync-header-metadata
+/.github/pull_request_template.md  -sync-header-metadata
+.keep                              -sync-header-metadata
+*.json                             -sync-header-metadata
+*.lock                             -sync-header-metadata
+pnpm-lock.yaml                     -sync-header-metadata
+go.sum                             -sync-header-metadata
+*.min.js                           -sync-header-metadata
+*.min.css                          -sync-header-metadata
 ```
 
 These are loaded at the lowest precedence, so they never need to be declared
-in your own `.gitattributes`. Any matching line in your repo — set or
-unset — always overrides a default, e.g. to re-enable syncing for one JSON
-file despite the blanket `*.json` default:
+in your own `.gitattributes`. Any matching line in your repo, or in your
+own global `core.attributesFile` (set or unset), always overrides a
+default, e.g. to re-enable syncing for one JSON file despite the blanket
+`*.json` default:
 
 ```gitattributes
 config/version.json sync-header-metadata
@@ -194,14 +268,39 @@ what the triggering commit touched, so the use case matters:
 
 ## Development
 
-A native `node24` action: GitHub Actions runs `run.js` directly with the
-`node` runtime it provides, no install step, no runtime dependencies.
+A native `node24` action with no install step and no runtime dependencies.
+Both entry points are thin wrappers around the same logic:
+
+| File                          | Role                                                            |
+| ----------------------------- | --------------------------------------------------------------- |
+| `src/sync.js`                 | Core: resolves tracked files, checks/rewrites headers.          |
+| `run.js`                      | Action entry: reads `INPUT_*` and `GITHUB_REPOSITORY`.          |
+| `bin/sync-header-metadata.js` | CLI entry: reads flags, falls back to the `origin` remote.      |
+| `src/action_log.js`           | Logging and `::error::`-style workflow-command annotations.     |
+
 Sanity-check changes locally, from inside a git checkout:
 
 ```sh
-INPUT_MODE=verify GITHUB_REPOSITORY=owner/repo node run.js
+bun bin/sync-header-metadata.js --verbose   # run the CLI against this repo
+bun run test                                # both entry points, in throwaway repos
 ```
+
+### Releasing
+
+Releases are cut by [release-please](https://github.com/googleapis/release-please)
+from the conventional commits on `main` (`feat` is a minor bump; `fix`,
+`tweak` and `perf` are patches). It keeps a `chore: Release vX.Y.Z` pull
+request open; merging it:
+
+1. Bumps `package.json`, tags `vX.Y.Z` and creates the GitHub Release.
+2. Moves the floating major tag (e.g. `v2`) to the new release.
+3. Stages the npm package, which goes live once approved on npmjs.com.
+
+See [`release.yaml`](.github/workflows/release.yaml) and
+[`publish.yaml`](.github/workflows/publish.yaml).
 
 ## License
 
 [GNU General Public License v3.0 only](LICENSE)
+
+<!-- vim:set expandtab shiftwidth=4 filetype=markdown foldlevel=3: -->

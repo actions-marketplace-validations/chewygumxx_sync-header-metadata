@@ -1,0 +1,34 @@
+# vim:set expandtab shiftwidth=4 filetype=yaml foldlevel=3:
+# SPDX-License-Identifier: GPL-3.0-only
+
+#
+#
+# ~chewygumxx/sync-header-metadata.git
+# ::: :/.github/dependabot.yml
+#
+#
+
+# Dependabot reads a bun.lock only up to lockfileVersion 1, and Bun 1.4
+# writes 2, so the bun entry fails until dependabot-core supports it
+# (https://github.com/dependabot/dependabot-core/pull/16071). It stays so
+# that updates resume then; github-actions is unaffected.
+
+version: 2
+updates:
+    - package-ecosystem: bun
+      directory: /
+      schedule:
+          interval: weekly
+      commit-message:
+          prefix: build
+      ignore:
+          # Its majors follow Node's; bumped by hand with the Node floor.
+          - dependency-name: "@types/node"
+            update-types: ["version-update:semver-major"]
+
+    - package-ecosystem: github-actions
+      directory: /
+      schedule:
+          interval: weekly
+      commit-message:
+          prefix: ci
