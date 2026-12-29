@@ -44,7 +44,7 @@
         "husky": "^9.1.7",
         "prettier": "^3.9.9",
         "remark-cli": "^12.0.1",
-        "typescript": "^7.0.2"
+        "typescript": "^7.1.2"
     },
     "scripts": {
         "check": "bun run typecheck && bun run lint:biome && bun run lint:md && bun run lint:yaml && bun run lint:emdash && bun run test",
